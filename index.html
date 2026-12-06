@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>University Atlas</title>
+<meta name="description" content="Mark the countries you'd study in, scratch off the rest, and find universities by subject, language and tuition.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&family=Caveat:wght@600&display=swap">
+<style>
+/* VOICE everyday: a student's planning tool, calm with a little hand-marked warmth
+   IDEA a school atlas marked up with a yellow highlighter and a red pen
+   PICTURE the world map, large: highlighted countries glow yellow, scratched-off ones carry red pen hatching
+   COLOUR atlas-blue sea, paper land, highlighter yellow, red pen, ink
+   TYPE Archivo (condensed 800 for the title) + Caveat for the pen-written tallies
+   LAYOUT laptop: title row, then map beside a sidebar of filters and tabs; phone: title, map, sidebar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#12181c);--ink:light-dark(#16202a,#e8edf0);--mute:light-dark(#56636e,#9aa8b2);--sea:light-dark(#bfdcea,#0f2a38);--land:light-dark(#fbfaf5,#2a353c);--edge:light-dark(#8797a3,#56656f);--hi:light-dark(#ffe14d,#e9c932);--pen:light-dark(#d62839,#ff5d6c);--panel:light-dark(#f2f6f8,#1a2228);--line:light-dark(#d8e0e5,#2e3a42)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:40px;padding:6px 12px;border:1px solid var(--line);background:var(--bg);border-radius:8px}
+button:hover{border-color:var(--edge)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.y[aria-pressed=true]{background:var(--hi);color:#16202a;border-color:var(--hi)}
+.n[aria-pressed=true]{background:var(--pen);color:#fff;border-color:var(--pen)}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px;padding:20px max(3vw,16px) 14px}
+h1{margin:0;font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;font-weight:800;font-stretch:78%;text-wrap:balance}
+.lede{margin:6px 0 0;color:var(--mute);max-width:62ch}
+.tally{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.tally .row{justify-content:flex-end}
+.pen{font-family:Caveat,cursive;font-size:28px;line-height:1;white-space:nowrap}
+.pen.y{background:linear-gradient(transparent 35%,var(--hi) 35% 85%,transparent 85%);padding:0 4px;color:#16202a}
+.pen.n{color:var(--pen)}
+.prog{width:min(320px,100%);font-size:14px;color:var(--mute)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;display:flex;margin-top:3px}
+.bar i{display:block;height:100%}
+main{display:grid;grid-template-columns:minmax(0,1fr);border-top:1px solid var(--line)}
+@media(min-width:960px){main{grid-template-columns:minmax(0,1fr) 400px;height:clamp(560px,calc(100svh - 132px),940px)}aside{overflow-y:auto;border-left:1px solid var(--line)}}
+.mapwrap{position:relative;background:var(--sea);min-height:clamp(320px,64vw,660px)}
+.mapwrap>svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.tools{position:absolute;left:12px;top:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+.tools>*{pointer-events:auto}
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{border:0;min-height:38px}
+.seg button[data-tool=y][aria-pressed=true]{background:var(--hi);color:#16202a}
+.seg button[data-tool=n][aria-pressed=true]{background:var(--pen);color:#fff}
+.zoom{display:flex;flex-direction:column;gap:6px;position:absolute;right:12px;bottom:12px}
+.zoom button{width:44px;height:44px;padding:0;font-size:20px}
+.legend{position:absolute;left:12px;bottom:12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px;display:flex;gap:14px;flex-wrap:wrap}
+.sw{display:inline-block;width:16px;height:12px;border:1px solid var(--edge);vertical-align:-1px;margin-right:6px}
+.pick{position:absolute;left:12px;bottom:12px;right:68px;max-width:440px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 6px 18px color-mix(in srgb,#000 18%,transparent)}
+.pick .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.pick b{font-size:19px;line-height:1.2}
+.pick small{color:var(--mute);font-size:14px}
+.pick .x{min-height:32px;padding:0 10px;border:0}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;padding:4px 8px;border-radius:6px;white-space:nowrap;transform:translate(-50%,calc(-100% - 12px));display:none}
+.land{fill:var(--land);stroke:var(--edge);stroke-width:.6px;vector-effect:non-scaling-stroke;cursor:pointer;transition:opacity .2s}
+.land:hover{stroke:var(--ink);stroke-width:1.4px}
+.land.y{fill:var(--hi)}
+.land.n{fill:url(#scratch)}
+.land.dim{opacity:.3}
+.land.sel{stroke:var(--ink);stroke-width:2.4px}
+#loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+aside{padding:16px max(3vw,16px) 28px}
+@media(min-width:960px){aside{padding:16px 20px 28px}}
+h2{font-size:20px;line-height:1.2;margin:0 0 8px;letter-spacing:-.01em}
+h3{font-size:15px;margin:14px 0 6px;color:var(--mute);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border-radius:999px;font-size:15px;min-height:36px;padding:4px 12px}
+.hint{font-size:14px;color:var(--mute);margin:10px 0 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+details.filters{border-bottom:1px solid var(--line);padding-bottom:14px}
+details.filters>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:44px}
+details.filters>summary::-webkit-details-marker{display:none}
+details.filters>summary::after{content:"Hide";font-size:14px;color:var(--mute)}
+details.filters:not([open])>summary::after{content:"Show"}
+input[type=search],select{min-height:44px;padding:8px 12px;border:1px solid var(--edge);border-radius:8px;background:var(--bg);font-size:16px}
+input[type=search]{width:100%}
+label.chk{display:flex;gap:8px;align-items:center;font-size:15px;margin:8px 0 0}
+label.chk input{width:18px;height:18px;flex:none}
+.tabs{display:flex;gap:4px;margin:16px 0 12px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{border:0;border-radius:8px 8px 0 0;flex:none;border-bottom:3px solid transparent;background:none}
+.tabs button[aria-selected=true]{border-bottom-color:var(--ink);font-weight:700}
+.tabs button span{color:var(--mute);font-weight:400}
+.card{background:var(--panel);border-radius:12px;padding:14px}
+.card h4{margin:0;font-size:26px;line-height:1.1;font-stretch:85%}
+.facts{margin:8px 0 12px;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 12px;font-size:15px}
+.facts dt{color:var(--mute)}
+.facts dd{margin:0}
+.note{font-size:14px;color:var(--mute);margin:0 0 12px}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+ul.sch{list-style:none;margin:8px 0 0;padding:0}
+ul.sch li{padding:8px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:start}
+ul.sch b{font-weight:600;line-height:1.3}
+ul.sch b a{color:inherit;text-decoration:none}
+ul.sch b a:hover{text-decoration:underline}
+ul.sch small{display:block;font-size:13px;color:var(--mute)}
+.star{min-height:40px;width:40px;padding:0;font-size:20px;line-height:1;border-color:transparent;background:none;color:var(--mute)}
+.star[aria-pressed=true]{background:none;color:#e0a100;border-color:transparent}
+.tag{display:inline-block;font-size:13px;padding:0 6px;border-radius:4px;background:color-mix(in srgb,var(--edge) 18%,transparent);margin:3px 4px 0 0}
+.tag.on{background:var(--ink);color:var(--bg)}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:6px 0;border-top:1px solid var(--line)}
+.crow .nm{border:0;background:none;padding:0;min-height:36px;text-align:left;font-weight:600}
+.crow .nm:hover{text-decoration:underline}
+.crow small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+.crow .acts button{min-height:36px;padding:4px 10px;font-size:14px}
+.grp{margin-top:6px}
+.grp>h3{color:var(--ink);font-size:17px;margin:16px 0 2px}
+.empty{color:var(--mute);font-size:15px;margin:8px 0}
+.src{font-size:13px;color:var(--mute);margin-top:24px}
+@media(max-width:600px){.legend{display:none}.tally{align-items:flex-start}.tally .row{justify-content:flex-start}.pick{right:64px}}
+@media(prefers-reduced-motion:reduce){.land{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Where could you study?</h1>
+    <p class="lede">Highlight the countries you'd consider for university and scratch off the ones you wouldn't. Filter by subject, language and tuition to find schools worth a closer look.</p>
+  </div>
+  <div class="tally">
+    <div class="row"><span class="pen y" id="cY">0 highlighted</span><span class="pen n" id="cN">0 scratched off</span></div>
+    <div class="prog"><span id="cO">All countries still open</span><div class="bar" aria-hidden="true"><i id="bY" style="background:var(--hi)"></i><i id="bN" style="background:var(--pen)"></i></div></div>
+    <div class="row"><button id="undo" disabled>Undo</button><button id="reset">Start over</button></div>
+  </div>
+</header>
+<main>
+  <div class="mapwrap" id="mapwrap">
+    <div id="loading">Loading the map…</div>
+    <svg id="map" role="img" aria-label="World map. Use the country search in the sidebar to pick countries by keyboard."></svg>
+    <div class="tip" id="tip"></div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="What clicking the map does">
+        <button data-tool="look" aria-pressed="true">Look</button>
+        <button data-tool="y" aria-pressed="false">Highlight</button>
+        <button data-tool="n" aria-pressed="false">Scratch off</button>
+      </div>
+    </div>
+    <div class="legend" id="legend"><span><i class="sw" style="background:var(--hi)"></i>Interested</span><span><i class="sw" style="background:repeating-linear-gradient(135deg,var(--pen) 0 2px,var(--land) 2px 6px)"></i>Not for me</span><span><i class="sw" style="background:var(--land)"></i>Still open</span></div>
+    <div class="pick" id="pick" hidden></div>
+    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Show the whole world" style="font-size:14px">All</button></div>
+  </div>
+  <aside>
+    <details class="filters" id="filters" open>
+      <summary><h2 style="margin:0">Filters</h2></summary>
+      <h3>Subjects</h3>
+      <div class="chips" id="subj"></div>
+      <h3>Teaching language</h3>
+      <div class="chips" id="lang"></div>
+      <label class="chk"><input type="checkbox" id="eng"> Lots of bachelor's degrees taught in English</label>
+      <h3>Tuition per year at public universities</h3>
+      <div class="row">
+        <select id="tuit" aria-label="Highest yearly tuition">
+          <option value="9">Any amount</option><option value="0">Under €1,000</option><option value="1">Up to €5,000</option><option value="2">Up to €15,000</option>
+        </select>
+        <div class="seg" role="group" aria-label="Your citizenship"><button data-who="0" aria-pressed="true">EU citizen</button><button data-who="1" aria-pressed="false">Not EU</button></div>
+      </div>
+      <h3><label for="q">Search universities</label></h3>
+      <input type="search" id="q" placeholder="e.g. Delft, Bocconi, medicine school" autocomplete="off">
+      <p class="hint" id="fHint"></p>
+      <button id="clearF" hidden>Clear all filters</button>
+    </details>
+    <h3><label for="find">Find a country</label></h3>
+    <input type="search" id="find" list="countryList" placeholder="Type a country name" autocomplete="off">
+    <datalist id="countryList"></datalist>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="country" aria-selected="true">Country</button>
+      <button role="tab" data-tab="open" aria-selected="false">Still open <span id="tOpen"></span></button>
+      <button role="tab" data-tab="schools" aria-selected="false">Schools <span id="tSch"></span></button>
+      <button role="tab" data-tab="saved" aria-selected="false">Saved <span id="tSav"></span></button>
+    </div>
+    <div id="panel" role="tabpanel"></div>
+    <p class="src">Rough guide: tuition bands and subject tags are approximate, and the school list is a starting point, not a ranking. Check each university's own website before deciding. Map shapes from Natural Earth.</p>
+  </aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="data/countries.js"></script>
+<script src="data/schools.js"></script>
+<script>
+{
+const SUBJ={med:'Medicine',eco:'Economics',bus:'Business',law:'Law',pol:'Politics & IR',psy:'Psychology',eng:'Engineering',cs:'Computer science',math:'Maths',sci:'Natural sciences',arch:'Architecture',art:'Art & design',music:'Music',hum:'Humanities & languages'};
+const LANGS=['English','German','French','Spanish','Portuguese','Italian','Dutch','Arabic','Chinese'];
+const CONTS=['Europe','North America','South America','Asia','Africa','Oceania'];
+const TUIT=['under €1,000','€1,000–5,000','€5,000–15,000','over €15,000'];
+const ENG=['Mostly in the local language',"Many English-taught bachelor's",'Mainly in English'];
+const EXAMPLE={NLD:'y',DEU:'y',CAN:'y',AUS:'y',IRL:'y',GRL:'n',MNG:'n',ISL:'n'};
+const KEY='uni-atlas-v2';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plural=(n,w)=>`${n} ${n===1?w:w.replace(/y$/,'ie')+'s'}`;
+
+// data
+const INFO=window.UNI_INFO||{};
+const SCH={};
+for(const [id,list] of Object.entries(window.UNI_SCHOOLS||{}))SCH[id]=list.map(s=>{const [name,city,tags]=s.split('|');return{id,name,city,tags:tags.split(' '),key:id+'|'+name}});
+const feats=(window.UNI_GEO?.features||[]).filter(f=>CONTS.includes(f.properties.c));
+// Singapore is too small for 1:110m shapes, so it is drawn as a dot
+feats.push({type:'Feature',id:'SGP',properties:{n:'Singapore',c:'Asia'},geometry:{type:'Point',coordinates:[103.82,1.35]}});
+const byId={};feats.forEach(f=>byId[f.id]=f);
+const nameOf=id=>byId[id]?.properties.n||id;
+console.assert(Object.keys(SCH).every(id=>byId[id]&&INFO[id]),'every school country needs a map shape and facts');
+
+// state
+let saved=null;
+try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+const S=Object.assign({marks:EXAMPLE,stars:[],subj:[],lang:[],eng:false,tuit:9,who:0,q:'',tab:'country',onlyY:true,onlyMatch:true},saved||{},window.claude?.hot?.data||{});
+let marks=S.marks, stars=new Set(S.stars), subj=new Set(S.subj), lang=new Set(S.lang), sel=null, tool='look', tab=S.tab;
+const hist=[];
+const snap=()=>({marks,stars:[...stars],subj:[...subj],lang:[...lang],eng:$('eng').checked,tuit:+$('tuit').value,who:S.who,q:$('q').value,tab,onlyY:S.onlyY,onlyMatch:S.onlyMatch});
+window.claude?.hot?.snapshot?.(snap);
+$('eng').checked=!!S.eng;$('tuit').value=String(S.tuit);$('q').value=S.q||'';
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(snap()))}catch(e){}}
+function push(){hist.push({marks:{...marks},stars:new Set(stars)});if(hist.length>60)hist.shift()}
+function setMarks(ids,v){push();const m={...marks};for(const id of ids){if(v)m[id]=v;else delete m[id]}marks=m;render()}
+
+// filters
+const countryFilterOn=()=>lang.size||$('eng').checked||+$('tuit').value<9;
+const schoolFilterOn=()=>subj.size||$('q').value.trim();
+const filtersOn=()=>countryFilterOn()||schoolFilterOn();
+function countryOk(id){
+  if(!countryFilterOn())return true;
+  const i=INFO[id];if(!i)return false;
+  if(lang.size&&!LANGS.some(l=>lang.has(l)&&i.l.includes(l)))return false;
+  if($('eng').checked&&!(i.en>=1))return false;
+  const max=+$('tuit').value;
+  if(max<9&&!(i.t&&i.t[S.who]<=max))return false;
+  return true;
+}
+function schoolOk(s){
+  if(subj.size&&!s.tags.some(t=>subj.has(t)))return false;
+  const q=$('q').value.trim().toLowerCase();
+  if(q&&!q.split(/\s+/).every(w=>(s.name+' '+s.city+' '+s.tags.map(t=>SUBJ[t]).join(' ')).toLowerCase().includes(w)))return false;
+  return true;
+}
+const schoolsIn=id=>countryOk(id)?(SCH[id]||[]).filter(schoolOk):[];
+const countryMatch=id=>!filtersOn()||(schoolFilterOn()?schoolsIn(id).length>0:countryOk(id));
+
+// render pieces
+function schoolLi(s,showCountry){
+  const on=stars.has(s.key);
+  return `<li><div><b><a href="https://www.google.com/search?q=${encodeURIComponent(s.name+' '+s.city)}" target="_blank" rel="noopener">${esc(s.name)}</a></b><small>${esc(s.city)}${showCountry?', '+esc(nameOf(s.id)):''}</small><div>${s.tags.map(t=>`<span class="tag${subj.has(t)?' on':''}">${esc(SUBJ[t])}</span>`).join('')}</div></div><button class="star" data-star="${esc(s.key)}" aria-pressed="${on}" aria-label="${on?'Remove from saved':'Save'}: ${esc(s.name)}">${on?'★':'☆'}</button></li>`;
+}
+function markBtns(id,short){
+  const m=marks[id];
+  return `<div class="acts" data-id="${esc(id)}"><button class="y" data-v="y" aria-pressed="${m==='y'}">Interested</button><button class="n" data-v="n" aria-pressed="${m==='n'}">${short?'Scratch':'Scratch off'}</button>${short?'':`<button data-v="" ${m?'':'disabled'}>Still open</button>`}</div>`;
+}
+function statusWord(id){return marks[id]==='y'?'Interested':marks[id]==='n'?'Scratched off':'Still open'}
+
+function countryPanel(){
+  if(!sel)return '<p class="empty">Click a country on the map, or type one in the search above, to see its universities and mark it.</p>';
+  const f=byId[sel],i=INFO[sel],all=SCH[sel]||[],list=schoolsIn(sel);
+  const facts=[['Continent',esc(f.properties.c)]];
+  if(i){facts.push(['Teaching',esc(i.l)],['English',ENG[i.en]]);facts.push(['Tuition',i.t?`EU: ${TUIT[i.t[0]]}<br>Others: ${TUIT[i.t[1]]}`:'Varies a lot, check each school'])}
+  facts.push(['Listed',plural(all.length,'university')+(all.length?'':' yet')]);
+  return `<div class="card"><h4>${esc(f.properties.n)}</h4><dl class="facts">${facts.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>${i?.n?`<p class="note">${esc(i.n)}</p>`:''}${markBtns(sel)}
+  ${list.length?`<h3>${list.length===all.length?'Universities':`${list.length} of ${all.length} universities match your filters`}</h3><ul class="sch">${list.map(s=>schoolLi(s)).join('')}</ul>`
+  :`<p class="empty" style="margin-top:12px">${all.length?'None of the listed universities here match your filters.':"No universities listed for this country yet. Its national university rankings are a good place to start."}</p>`}</div>`;
+}
+function openPanel(){
+  const head=`<h3>Mark whole continents</h3>`+CONTS.map(c=>{
+    const ids=feats.filter(f=>f.properties.c===c).map(f=>f.id),y=ids.filter(i=>marks[i]==='y').length,n=ids.filter(i=>marks[i]==='n').length;
+    return `<div class="crow"><div>${esc(c)}<small>${ids.length-y-n} open · ${y} interested · ${n} scratched</small></div><div class="acts" data-cont="${esc(c)}"><button class="y" data-v="y" aria-pressed="${y===ids.length}">All in</button><button class="n" data-v="n" aria-pressed="${n===ids.length}">Scratch</button><button data-v="" aria-label="Set every country in ${esc(c)} back to still open">Reset</button></div></div>`;
+  }).join('');
+  const open=feats.filter(f=>!marks[f.id]&&(!S.onlyMatch||((SCH[f.id]||[]).length&&countryMatch(f.id))));
+  const groups=CONTS.map(c=>[c,open.filter(f=>f.properties.c===c).sort((a,b)=>a.properties.n.localeCompare(b.properties.n))]).filter(g=>g[1].length);
+  const body=groups.length?groups.map(([c,l])=>`<div class="grp"><h3>${esc(c)} <span style="color:var(--mute);font-weight:400">${l.length}</span></h3>${l.map(f=>{const k=schoolsIn(f.id).length,i=INFO[f.id];return `<div class="crow"><div><button class="nm" data-go="${esc(f.id)}">${esc(f.properties.n)}</button><small>${k?plural(k,'university')+(filtersOn()?' match':''):'No universities listed'}${i?' · '+esc(i.l):''}</small></div>${markBtns(f.id,true)}</div>`}).join('')}</div>`).join('')
+    :`<p class="empty">${S.onlyMatch?'No open countries with matching universities. Untick the box above to see every open country.':'Every country is decided. Nice work.'}</p>`;
+  return head+`<h3 style="margin-top:22px">Countries you haven't decided on</h3><label class="chk"><input type="checkbox" id="onlyMatch" ${S.onlyMatch?'checked':''}> Only countries with matching universities</label>`+body;
+}
+function schoolsPanel(){
+  const ys=Object.keys(marks).filter(k=>marks[k]==='y');
+  const ids=Object.keys(SCH).filter(id=>marks[id]!=='n'&&(!S.onlyY||marks[id]==='y')).sort((a,b)=>(marks[b]==='y')-(marks[a]==='y')||nameOf(a).localeCompare(nameOf(b)));
+  const groups=ids.map(id=>[id,schoolsIn(id)]).filter(g=>g[1].length);
+  const n=groups.reduce((a,g)=>a+g[1].length,0);
+  return `<div class="row" style="justify-content:space-between"><span>${plural(n,'university')} in ${plural(groups.length,'country')}</span><button data-copy="schools">Copy list</button></div>
+  <label class="chk"><input type="checkbox" id="onlyY" ${S.onlyY?'checked':''}> Only countries I've highlighted</label>`+
+  (groups.length?groups.map(([id,l])=>`<div class="grp"><h3>${esc(nameOf(id))}</h3><ul class="sch">${l.map(s=>schoolLi(s)).join('')}</ul></div>`).join('')
+  :`<p class="empty">${S.onlyY&&!ys.length?'Highlight a country to start your list.':'No universities match. Loosen a filter or highlight more countries.'}</p>`);
+}
+function savedPanel(){
+  const list=[...stars].map(k=>{const [id,name]=k.split('|');return (SCH[id]||[]).find(s=>s.name===name)}).filter(Boolean);
+  return list.length?`<div class="row" style="justify-content:space-between"><span>${plural(list.length,'saved university')}</span><button data-copy="saved">Copy list</button></div><ul class="sch">${list.map(s=>schoolLi(s,true)).join('')}</ul>`
+    :'<p class="empty">Tap the ☆ next to any university to save it here.</p>';
+}
+
+let paths=null,svg,g,zoom,path;
+function render(){
+  save();
+  const ys=feats.filter(f=>marks[f.id]==='y').length,ns=feats.filter(f=>marks[f.id]==='n').length,total=feats.length,open=total-ys-ns;
+  $('cY').textContent=`${ys} highlighted`;$('cN').textContent=`${ns} scratched off`;
+  $('cO').textContent=open===total?'All countries still open':`${open} of ${total} countries still open`;
+  $('bY').style.width=ys/total*100+'%';$('bN').style.width=ns/total*100+'%';
+  $('undo').disabled=!hist.length;
+  $('tOpen').textContent=open;$('tSav').textContent=stars.size||'';
+  const nSch=Object.keys(SCH).filter(id=>marks[id]!=='n'&&(!S.onlyY||marks[id]==='y')).reduce((a,id)=>a+schoolsIn(id).length,0);
+  $('tSch').textContent=nSch;
+  document.querySelectorAll('#subj button').forEach(b=>b.setAttribute('aria-pressed',subj.has(b.dataset.s)));
+  document.querySelectorAll('#lang button').forEach(b=>b.setAttribute('aria-pressed',lang.has(b.dataset.l)));
+  document.querySelectorAll('[data-who]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.who===S.who));
+  document.querySelectorAll('.seg [data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===tool));
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
+  const on=filtersOn();
+  if(on){const c=Object.keys(SCH).filter(id=>schoolsIn(id).length),k=c.reduce((a,id)=>a+schoolsIn(id).length,0);$('fHint').textContent=`${plural(k,'university')} in ${plural(c.length,'country')} match. Other countries are faded on the map.`}
+  else $('fHint').textContent=`${Object.values(SCH).flat().length} universities in ${Object.keys(SCH).length} countries. Pick filters to narrow them down.`;
+  $('clearF').hidden=!on;
+  if(paths)paths.attr('class',d=>`land${marks[d.id]?' '+marks[d.id]:''}${on&&!countryMatch(d.id)?' dim':''}${d.id===sel?' sel':''}`);
+  // floating card on the map
+  $('pick').hidden=!sel;$('legend').hidden=!!sel;
+  if(sel){const k=schoolsIn(sel).length;$('pick').innerHTML=`<div class="top"><div><b>${esc(nameOf(sel))}</b> <small>${statusWord(sel)} · ${plural(k,'university')}${on?' match':''}</small></div><button class="x" data-close aria-label="Close">✕</button></div>${markBtns(sel)}`}
+  const st=$('panel').parentNode.scrollTop;
+  $('panel').innerHTML=tab==='country'?countryPanel():tab==='open'?openPanel():tab==='schools'?schoolsPanel():savedPanel();
+  $('panel').parentNode.scrollTop=st;
+}
+
+function select(id,zoomTo,keepTab){
+  sel=id;if(!keepTab)tab='country';render();
+  if(zoomTo&&byId[id]&&svg){
+    const [[x0,y0],[x1,y1]]=path.bounds(byId[id]),W=svg.node().clientWidth,H=svg.node().clientHeight;
+    const k=Math.min(8,Math.max(1,.6/Math.max((x1-x0)/W,(y1-y0)/H,.001)));
+    svg.transition().duration(650).call(zoom.transform,d3.zoomIdentity.translate(W/2,H/2).scale(k).translate(-(x0+x1)/2,-(y0+y1)/2));
+  }
+}
+
+// controls
+$('subj').innerHTML=Object.entries(SUBJ).map(([k,v])=>`<button data-s="${k}" aria-pressed="false">${v}</button>`).join('');
+$('lang').innerHTML=LANGS.map(l=>`<button data-l="${l}" aria-pressed="false">${l}</button>`).join('');
+$('countryList').innerHTML=feats.map(f=>f.properties.n).sort().map(n=>`<option value="${esc(n)}">`).join('');
+const toggle=(set,v)=>{set.has(v)?set.delete(v):set.add(v);render()};
+$('subj').onclick=e=>{const b=e.target.closest('button');if(b)toggle(subj,b.dataset.s)};
+$('lang').onclick=e=>{const b=e.target.closest('button');if(b)toggle(lang,b.dataset.l)};
+$('eng').onchange=render;$('tuit').onchange=render;$('q').oninput=render;
+document.querySelectorAll('[data-who]').forEach(b=>b.onclick=()=>{S.who=+b.dataset.who;render()});
+$('clearF').onclick=()=>{subj.clear();lang.clear();$('eng').checked=false;$('tuit').value='9';$('q').value='';render()};
+document.querySelector('.tools .seg').onclick=e=>{const b=e.target.closest('button');if(b){tool=b.dataset.tool;render()}};
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.tab;render()}};
+$('find').onchange=()=>{const v=$('find').value.trim().toLowerCase(),f=feats.find(f=>f.properties.n.toLowerCase()===v);if(f){$('find').value='';select(f.id,true)}};
+$('undo').onclick=()=>{const h=hist.pop();if(h){marks=h.marks;stars=h.stars;render()}};
+let armed=0;
+$('reset').onclick=()=>{
+  if(!armed){armed=setTimeout(()=>{armed=0;$('reset').textContent='Start over'},3000);$('reset').textContent='Click again to clear all';return}
+  clearTimeout(armed);armed=0;$('reset').textContent='Start over';push();marks={};stars=new Set();sel=null;render();
+};
+// one handler for every list and card, since they are re-rendered often
+function onAct(e){
+  const t=e.target;
+  if(t.closest('[data-close]')){sel=null;render();return}
+  const go=t.closest('[data-go]');if(go){select(go.dataset.go,true);return}
+  const st=t.closest('[data-star]');if(st){push();const k=st.dataset.star;stars.has(k)?stars.delete(k):stars.add(k);render();return}
+  const b=t.closest('button[data-v]');
+  if(b){const p=b.parentNode;if(p.dataset.cont)setMarks(feats.filter(f=>f.properties.c===p.dataset.cont).map(f=>f.id),b.dataset.v);else setMarks([p.dataset.id],b.dataset.v===marks[p.dataset.id]?'':b.dataset.v);return}
+  const c=t.closest('[data-copy]');if(c)copy(c);
+}
+$('panel').onclick=onAct;$('pick').onclick=onAct;
+$('panel').onchange=e=>{if(e.target.id==='onlyY')S.onlyY=e.target.checked;if(e.target.id==='onlyMatch')S.onlyMatch=e.target.checked;render()};
+async function copy(btn){
+  const groups=[...$('panel').querySelectorAll('.grp')];
+  const txt=btn.dataset.copy==='saved'
+    ?[...$('panel').querySelectorAll('li')].map(li=>'- '+li.querySelector('b').textContent+' ('+li.querySelector('small').textContent+')').join('\n')
+    :groups.map(g=>g.querySelector('h3').textContent+'\n'+[...g.querySelectorAll('li')].map(li=>'  - '+li.querySelector('b').textContent+' ('+li.querySelector('small').textContent+')').join('\n')).join('\n\n');
+  try{await navigator.clipboard.writeText(txt);btn.textContent='Copied'}catch(e){btn.textContent='Copying was blocked'}
+  setTimeout(()=>{btn.textContent='Copy list'},1600);
+}
+
+// map
+function draw(){
+  const W=svg.node().clientWidth,H=svg.node().clientHeight;if(!W||!H)return;
+  const proj=d3.geoNaturalEarth1().fitExtent([[8,W<600?100:64],[W-8,H-8]],{type:'FeatureCollection',features:feats});
+  path=d3.geoPath(proj).pointRadius(5);
+  paths.attr('d',path);
+  zoom.extent([[0,0],[W,H]]).translateExtent([[-W*.2,-H*.2],[W*1.2,H*1.2]]);
+}
+if(window.d3&&feats.length>1){
+  $('loading').remove();
+  svg=d3.select('#map');
+  svg.html('<defs><pattern id="scratch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="6" height="6" fill="var(--land)"/><rect width="2" height="6" fill="var(--pen)"/></pattern></defs><g></g>');
+  g=svg.select('g');
+  paths=g.selectAll('path').data(feats).join('path');
+  const tip=$('tip'),wrap=$('mapwrap');
+  paths.on('click',(e,d)=>{if(tool!=='look')setMarks([d.id],marks[d.id]===tool?'':tool);select(d.id,false,tool!=='look')})
+    .on('pointermove',(e,d)=>{if(e.pointerType!=='mouse')return;const r=wrap.getBoundingClientRect(),k=schoolsIn(d.id).length;tip.textContent=`${d.properties.n} · ${statusWord(d.id)} · ${plural(k,'university')}`;tip.style.left=Math.min(Math.max(e.clientX-r.left,90),r.width-90)+'px';tip.style.top=(e.clientY-r.top)+'px';tip.style.display='block'})
+    .on('pointerleave',()=>{tip.style.display='none'});
+  zoom=d3.zoom().scaleExtent([1,14]).on('zoom',e=>{g.attr('transform',e.transform);tip.style.display='none'});
+  svg.call(zoom).on('dblclick.zoom',null);
+  $('zin').onclick=()=>svg.transition().call(zoom.scaleBy,1.6);
+  $('zout').onclick=()=>svg.transition().call(zoom.scaleBy,1/1.6);
+  $('zfit').onclick=()=>svg.transition().call(zoom.transform,d3.zoomIdentity);
+  const ro=new ResizeObserver(draw);ro.observe(svg.node());
+  draw();
+}else $('loading').textContent='The map could not load. Check your internet connection and refresh the page.';
+render();
+}
+</script>
+</body>
+</html>
